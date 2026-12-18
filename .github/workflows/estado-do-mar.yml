@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: estado-do-mar
@@ -39,3 +39,20 @@ jobs:
         run: |
           npx --yes wrangler@4 pages project create pesca-aqui-mar --production-branch=main || true
           npx --yes wrangler@4 pages deploy publicar --project-name=pesca-aqui-mar --branch=main
+
+      # Manter o robo ligado: o GitHub desliga robos agendados em repositorio
+      # sem nenhuma alteracao por 60 dias. Todo dia 1 (na rodada da madrugada)
+      # o robo grava a data em manter-ligado.txt, e isso conta como alteracao.
+      - name: Manter o robo ligado (1 vez por mes)
+        if: always() && github.event_name == 'schedule'
+        run: |
+          if [ "$(date -u +%d)" = "01" ] && [ "$(date -u +%H)" -lt "12" ]; then
+            date -u +"%Y-%m-%dT%H:%MZ" > manter-ligado.txt
+            git config user.name "robo-pesca-aqui"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add manter-ligado.txt
+            git commit -m "Manter o robo ligado"
+            git push
+          else
+            echo "Hoje nao e dia 1 - nada a fazer."
+          fi
